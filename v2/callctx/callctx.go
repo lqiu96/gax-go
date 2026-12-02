@@ -30,6 +30,16 @@
 // Package callctx provides helpers for storing and retrieving values out of
 // [context.Context]. These values are used by our client libraries in various
 // ways across the stack.
+/*
+# Per-call headers, timeouts, and call contexts
+
+Per-request dynamic headers (such as tenant correlation headers and response field masks) and per-request timeouts must be attached on a fresh call context or per-call option for each RPC rather than mutating shared client settings or reusing a parent call context across concurrent calls.
+
+Client-level header providers are static or evaluated once during client startup, and mutating or merging headers onto a reused call context causes cross-tenant leakage or duplicate header values across requests and retries. Keep transient errors such as UNAVAILABLE retryable within the call's timeout budget with identical single-value headers while failing fast on permanent NOT_FOUND and PERMISSION_DENIED errors.
+
+- Attach dynamic headers on a fresh per-request context using `callctx.SetHeaders(ctx, key, val)` rather than mutating a shared parent context; `SetHeaders` appends to existing header slices and panics on odd argument counts.
+- Apply tighter per-call deadlines with `context.WithTimeout(ctx, d)` because `gax.WithTimeout(d)` is ignored whenever `ctx` already carries a deadline, and keep `gax.WithRetry` enabled for `codes.Unavailable` while failing fast on `codes.NotFound` and `codes.PermissionDenied`.
+*/
 package callctx
 
 import (
@@ -55,6 +65,8 @@ type contextKey string
 
 // HeadersFromContext retrieves headers set from [SetHeaders]. These headers
 // can then be cast to http.Header or metadata.MD to send along on requests.
+//
+// See "Per-call headers, timeouts, and call contexts" in the package documentation (doc.go).
 func HeadersFromContext(ctx context.Context) map[string][]string {
 	m, ok := ctx.Value(headerKey).(map[string][]string)
 	if !ok {
@@ -68,6 +80,9 @@ func HeadersFromContext(ctx context.Context) map[string][]string {
 // automatically be retrieved by client libraries and sent as outgoing headers
 // on all requests. keyvals should have a corresponding value for every key
 // provided. If there is an odd number of keyvals this method will panic.
+//
+// Appends header values to any existing headers on ctx and panics on odd argument counts; derive from a fresh request context per call to avoid cross-request leakage or duplicates.
+// See "Per-call headers, timeouts, and call contexts" in the package documentation (doc.go).
 func SetHeaders(ctx context.Context, keyvals ...string) context.Context {
 	if len(keyvals)%2 != 0 {
 		panic(fmt.Sprintf("callctx: an even number of key value pairs must be provided, got %d", len(keyvals)))

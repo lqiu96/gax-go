@@ -54,6 +54,8 @@ func withRetryCount(ctx context.Context, retryCount int) context.Context {
 
 // Invoke calls the given APICall, performing retries as specified by opts, if
 // any.
+//
+// See "Per-call headers, timeouts, and call contexts" in the package documentation (doc.go).
 func Invoke(ctx context.Context, call APICall, opts ...CallOption) error {
 	var settings CallSettings
 	for _, opt := range opts {

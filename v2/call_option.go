@@ -246,6 +246,9 @@ func WithGRPCOptions(opt ...grpc.CallOption) CallOption {
 // the start of the first APICall attempt.
 // If the context.Context provided to Invoke already has a Deadline set, that
 // will always be respected over the deadline calculated using this option.
+//
+// Ignored when ctx already carries a deadline; use context.WithTimeout for tighter per-call deadlines.
+// See "Per-call headers, timeouts, and call contexts" in the package documentation (doc.go).
 func WithTimeout(t time.Duration) CallOption {
 	return &timeoutOpt{t: t}
 }
